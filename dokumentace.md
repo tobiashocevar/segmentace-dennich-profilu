@@ -5,6 +5,8 @@
 **Varianta:** B — jeden datový zdroj, více postupů  
 **Název:** Segmentace denních profilů spotřeby elektřiny: k-means a Wardovo hierarchické shlukování
 
+Druhý úkol, predikce denního součtu a její vysvětlení metodou SHAP, je v notebooku `predikce-spotreby.ipynb`. Tahle stránka popisuje shlukování.
+
 Práce srovnává dva postupy shlukování na denních profilech spotřeby elektřiny. Zdroj je jeden: londýnské chytré elektroměry. Postupy jsou k-means a hierarchické shlukování s Wardovou vazbou. Oba modely dostávají stejnou matici a stejný počet shluků. Výpočet, grafy a tabulky jsou v notebooku `segmentace-profilu.ipynb`.
 
 ## 1. Cíl a výzkumná otázka
