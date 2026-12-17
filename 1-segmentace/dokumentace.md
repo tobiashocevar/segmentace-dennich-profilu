@@ -5,7 +5,7 @@
 **Varianta:** B — jeden datový zdroj, více postupů  
 **Název:** Segmentace denních profilů spotřeby elektřiny: k-means a Wardovo hierarchické shlukování
 
-Druhý úkol, predikce denního součtu a její vysvětlení metodou SHAP, je v notebooku `predikce-spotreby.ipynb`. Tahle stránka popisuje shlukování.
+Druhý úkol, predikce denního součtu a její vysvětlení metodou SHAP, je ve složce `../2-predikce/`. Tahle stránka popisuje shlukování.
 
 Práce srovnává dva postupy shlukování na denních profilech spotřeby elektřiny. Zdroj je jeden: londýnské chytré elektroměry. Postupy jsou k-means a hierarchické shlukování s Wardovou vazbou. Oba modely dostávají stejnou matici a stejný počet shluků. Výpočet, grafy a tabulky jsou v notebooku `segmentace-profilu.ipynb`.
 
@@ -19,9 +19,9 @@ Slovo „lépe“ v této práci znamená vyšší siluetový koeficient, nižš
 
 ## 2. Data
 
-Měření pocházejí z projektu UK Power Networks Low Carbon London. Veřejně je vydává London Datastore jako *SmartMeter Energy Consumption Data in London Households*. Jde o půlhodinovou spotřebu v kWh u 5 567 domácností od listopadu 2011 do února 2014. Stejná měření nabízí Kaggle pod názvem *Smart meters in London* (Jean-Michel D). Výřez v této práci pochází z London Datastore a leží ve složce `data/`. Kaggle API práce nepoužívá.
+Měření pocházejí z projektu UK Power Networks Low Carbon London. Veřejně je vydává London Datastore jako *SmartMeter Energy Consumption Data in London Households*. Jde o půlhodinovou spotřebu v kWh u 5 567 domácností od listopadu 2011 do února 2014. Stejná měření nabízí Kaggle pod názvem *Smart meters in London* (Jean-Michel D). Výřez v této práci pochází z London Datastore a leží ve složce `data/` v kořeni repozitáře. Kaggle API práce nepoužívá.
 
-Celý archiv má po rozbalení kolem 10 GB a je rozdělený do 168 bloků. Práce používá čtyři souvislé bloky `LCL-June2015v2_0.csv` až `LCL-June2015v2_3.csv`. V repozitáři leží jako gzip ve složce `data/`. Sloupce jsou `LCLid` (identifikátor domácnosti), `stdorToU` (tarif), `DateTime` a `KWH/hh (per half hour)`.
+Celý archiv má po rozbalení kolem 10 GB a je rozdělený do 168 bloků. Práce používá čtyři souvislé bloky `LCL-June2015v2_0.csv` až `LCL-June2015v2_3.csv`. V repozitáři leží jako gzip ve složce `data/` v kořeni. Sloupce jsou `LCLid` (identifikátor domácnosti), `stdorToU` (tarif), `DateTime` a `KWH/hh (per half hour)`.
 
 Ve výřezu je jen standardní tarif `Std`. Dynamický tarif dToU, u kterého se v roce 2013 měnila cena během dne, v těchto blocích není. Tvar dne se proto nemíchá s cenovým signálem.
 
@@ -227,4 +227,4 @@ Když soubory ve složce `data/` chybí, notebook doběhne na označené miniatu
 
 ## 12. Reprodukce
 
-Závislosti jsou v `requirements.txt` (NumPy, pandas, matplotlib, SciPy, scikit-learn). Notebook se spouští ze složky, ve které leží, protože data hledá v `data/`. Semeno generátoru je 42. Hlavní objekty v kódu jsou matice \(\mathbf{X}\), vektory \(\mathbf{r}_i\) a štítky obou řezů při \(k = 3\).
+Závislosti jsou v `../requirements.txt` v kořeni repozitáře (NumPy, pandas, matplotlib, SciPy, scikit-learn). Měření jsou ve složce `../data`. Notebook je najde z kořene i z této složky. Semeno generátoru je 42. Hlavní objekty v kódu jsou matice \(\mathbf{X}\), vektory \(\mathbf{r}_i\) a štítky obou řezů při \(k = 3\).
