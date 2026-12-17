@@ -5,7 +5,7 @@ Dva úkoly z předmětu Strojové učení 1 na stejném výřezu měření Low C
 | Úkol | Složka | Co v ní je |
 | --- | --- | --- |
 | 1. Segmentace denních profilů | [`1-segmentace/`](1-segmentace/) | k-means a Ward. Výpočet je [segmentace-profilu.ipynb](1-segmentace/segmentace-profilu.ipynb), text [dokumentace.md](1-segmentace/dokumentace.md). |
-| 2. Predikce a SHAP | [`2-predikce/`](2-predikce/) | Denní součet v kWh a vysvětlení modelem SHAP. Dokumentace i výpočet jsou v [predikce-spotreby.ipynb](2-predikce/predikce-spotreby.ipynb). |
+| 2. Predikce a SHAP | [`2-predikce/`](2-predikce/) | Denní součet v kWh a vysvětlení modelem SHAP. Výpočet je [predikce-spotreby.ipynb](2-predikce/predikce-spotreby.ipynb), prezentace [prezentace.html](2-predikce/prezentace.html). |
 
 Segmentace srovnává oba postupy na společné matici 5 000 normalizovaných profilů z roku 2013 a na společném \(k\).
 

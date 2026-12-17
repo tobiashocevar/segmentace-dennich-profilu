@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Co předpověď nese: SHAP denní spotřeby</title>
+<style>
+  :root {
+    --bg: #101114;
+    --panel: #181c22;
+    --line: #2c313a;
+    --text: #f4f2ec;
+    --muted: #c4bfb6;
+    --faint: #8f8a82;
+    --accent: #e6a23c;
+    --night: #9eb0c4;
+    --rest: #3a4150;
+    --win: #221c14;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+  body {
+    font-family: Inter, "Source Sans 3", "Segoe UI", "Noto Sans", "Liberation Sans", sans-serif;
+    font-size: clamp(17px, 1.35vw, 22px);
+    line-height: 1.35;
+    letter-spacing: -0.011em;
+  }
+
+  .deck { height: 100%; display: flex; flex-direction: column; }
+  .progress { height: 4px; background: #23272f; flex: none; }
+  .progress > span { display: block; height: 100%; width: 0; background: var(--accent); }
+
+  .stage { flex: 1; min-height: 0; position: relative; }
+
+  .slide {
+    display: none;
+    height: 100%;
+    padding: 6.5vh 7.5vw 11vh;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.35rem;
+    overflow: auto;
+  }
+  .slide.is-active { display: flex; }
+
+  .kicker {
+    margin: 0;
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.15rem, 4.5vw, 4.15rem);
+    font-weight: 600;
+    letter-spacing: -0.038em;
+    line-height: 1.02;
+    max-width: 18ch;
+  }
+  .slide.title h1 { max-width: 16ch; }
+
+  .lead {
+    margin: 0;
+    max-width: 36ch;
+    color: var(--muted);
+    font-size: clamp(1.15rem, 1.8vw, 1.7rem);
+    line-height: 1.35;
+  }
+
+  .meta {
+    margin: 0.4rem 0 0;
+    color: var(--faint);
+    font-size: 0.95rem;
+  }
+
+  ol.agenda {
+    list-style: none;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.85rem;
+    max-width: 42rem;
+  }
+  ol.agenda li {
+    display: grid;
+    grid-template-columns: 3.2rem 1fr;
+    gap: 0.9rem;
+    align-items: baseline;
+    font-size: clamp(1.25rem, 2vw, 1.85rem);
+    letter-spacing: -0.02em;
+  }
+  ol.agenda span {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .ask {
+    margin: 0;
+    max-width: 22ch;
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+  }
+  .ask-sub {
+    margin: 0;
+    max-width: 40rem;
+    color: var(--muted);
+    font-size: clamp(1.1rem, 1.6vw, 1.45rem);
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 0.3rem;
+  }
+  .stat {
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--line);
+  }
+  .stat b {
+    display: block;
+    font-size: clamp(1.8rem, 3vw, 2.7rem);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .stat span {
+    display: block;
+    margin-top: 0.45rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+
+  ul.clean {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.7rem;
+    max-width: 46rem;
+  }
+  ul.clean li {
+    padding-left: 1.15rem;
+    position: relative;
+    color: var(--text);
+    font-size: clamp(1.05rem, 1.45vw, 1.35rem);
+  }
+  ul.clean li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.55em;
+    width: 0.45rem;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .flow {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    gap: 0.8rem;
+    align-items: stretch;
+    max-width: 52rem;
+    margin: 0.2rem 0 0.3rem;
+  }
+  .flow .step {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 1.1rem 1.15rem 1rem;
+  }
+  .flow .step b {
+    display: block;
+    font-size: clamp(1.25rem, 1.8vw, 1.6rem);
+    letter-spacing: -0.03em;
+  }
+  .flow .step span {
+    display: block;
+    margin-top: 0.35rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .arrow {
+    align-self: center;
+    color: var(--accent);
+    font-size: 1.4rem;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    max-width: 58rem;
+  }
+  .pair article {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 1.25rem 1.35rem 1.15rem;
+  }
+  .pair h2 {
+    margin: 0 0 0.35rem;
+    font-size: clamp(1.35rem, 2vw, 1.75rem);
+    letter-spacing: -0.03em;
+  }
+  .pair .when {
+    margin: 0 0 0.75rem;
+    color: var(--faint);
+    font-size: 0.88rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .pair ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.45rem; }
+  .pair li { color: var(--muted); font-size: 1.02rem; }
+  .pair li b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  table {
+    width: 100%;
+    max-width: 58rem;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    text-align: right;
+    padding: 0.72rem 0.9rem;
+    border-bottom: 1px solid var(--line);
+    font-size: clamp(1rem, 1.35vw, 1.2rem);
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th {
+    color: var(--faint);
+    font-weight: 500;
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  th small {
+    display: block;
+    margin-top: 0.2rem;
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 0.72rem;
+  }
+  .call {
+    margin: 0;
+    font-size: clamp(1.05rem, 1.4vw, 1.3rem);
+  }
+  .call b {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  .fine {
+    margin: 0;
+    color: var(--faint);
+    font-size: 0.86rem;
+    max-width: 52rem;
+  }
+
+  .ranks {
+    display: grid;
+    gap: 0.55rem;
+    max-width: 48rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ranks li {
+    display: grid;
+    grid-template-columns: 13.2rem 1fr 3.5rem 3.4rem;
+    gap: 0.75rem;
+    align-items: center;
+  }
+  .ranks .name { font-size: 1.02rem; }
+  .track { height: 10px; background: var(--rest); }
+  .track i { display: block; height: 100%; background: var(--accent); }
+  .ranks b, .waterfall b, .level b {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .pct {
+    color: var(--faint);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.92rem;
+  }
+  .up { color: #f0c27a; }
+  .down { color: #c5d4e6; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.15rem;
+    align-items: center;
+    margin: 0;
+    color: var(--faint);
+    font-size: 0.82rem;
+  }
+  .legend i {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.45rem;
+    margin-right: 0.35rem;
+    vertical-align: 0.05em;
+  }
+  .legend i.pos, .hbar .pos, .vchart .pos { background: var(--accent); }
+  .legend i.neg, .hbar .neg, .vchart .neg { background: var(--night); }
+
+  .waterfall {
+    display: grid;
+    gap: 0.42rem;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    list-style: none;
+    max-width: 40rem;
+  }
+  .waterfall li {
+    display: grid;
+    grid-template-columns: 8.6rem 1fr 3.5rem;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .waterfall .lab { font-size: 0.92rem; line-height: 1.15; }
+  .waterfall .lab small {
+    display: block;
+    color: var(--faint);
+    font-size: 0.72rem;
+  }
+  .hbar {
+    position: relative;
+    height: 11px;
+    background: linear-gradient(var(--line), var(--line)) center / 1px 150% no-repeat;
+  }
+  .hbar i {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    min-width: 2px;
+  }
+  .hbar .pos { left: 50%; }
+  .hbar .neg { right: 50%; }
+  .outcome {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .outcome b { color: var(--text); font-weight: 600; }
+
+  .level {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr 4.2rem;
+    gap: 0.75rem;
+    align-items: center;
+    max-width: 36rem;
+  }
+  .level span { color: var(--muted); }
+
+  .vchart {
+    display: grid;
+    gap: 0.55rem;
+    max-width: 52rem;
+  }
+  .vchart.m12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .vchart.w7 { grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 36rem; }
+  .vchart.q4 { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 36rem; }
+  .vchart .plot { height: 8.5rem; }
+  .vchart.w7 .plot { height: 7.5rem; }
+  .vchart .c {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    justify-items: center;
+    min-width: 0;
+    gap: 0.28rem;
+  }
+  .vchart.q4 .c { grid-template-rows: auto 1fr auto auto; }
+  .vchart .val {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .vchart .plot {
+    width: 100%;
+    position: relative;
+    background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+  }
+  .vchart .plot i {
+    position: absolute;
+    left: 22%;
+    width: 56%;
+    min-height: 2px;
+  }
+  .vchart .pos { bottom: 50%; }
+  .vchart .neg { top: 50%; }
+  .vchart .name, .vchart .kwh {
+    color: var(--faint);
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  .tight { gap: 0.8rem; }
+  .tight h1 { font-size: clamp(1.7rem, 3vw, 2.6rem); }
+
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(13rem, 1fr));
+    gap: 1.5rem;
+    max-width: 52rem;
+  }
+  .strip b {
+    display: block;
+    font-size: clamp(1.8rem, 2.8vw, 2.5rem);
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .strip span { color: var(--muted); font-size: 0.92rem; }
+
+  .close h1 { max-width: 16ch; font-size: clamp(2.5rem, 5vw, 4.4rem); }
+  .verdict {
+    margin: 0;
+    max-width: 34ch;
+    font-size: clamp(1.25rem, 2vw, 1.7rem);
+    line-height: 1.3;
+    color: var(--muted);
+  }
+
+  footer.chrome {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem 7.5vw 1.05rem;
+    color: var(--faint);
+    font-size: 0.85rem;
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  .counter { font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
+  .hints { flex: 1; }
+  .nav { display: flex; gap: 0.5rem; }
+  button {
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--line);
+    padding: 0.45rem 0.9rem;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:disabled { opacity: 0.35; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .notes {
+    display: none;
+    position: fixed;
+    left: 7.5vw;
+    right: 22rem;
+    bottom: 4.6rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 0.9rem 1.1rem 1rem;
+    max-width: 46rem;
+  }
+  .notes.is-open { display: block; }
+  .notes p.label {
+    margin: 0 0 0.35rem;
+    color: var(--accent);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .notes p.body { margin: 0; color: var(--muted); font-size: 0.98rem; line-height: 1.4; }
+
+  @media (max-width: 900px) {
+    .stats, .pair, .strip, .level { grid-template-columns: 1fr; }
+    .flow { grid-template-columns: 1fr; }
+    .arrow { transform: rotate(90deg); justify-self: center; }
+    .ranks li, .waterfall li { grid-template-columns: 1fr; gap: 0.25rem; }
+    .vchart.m12, .vchart.w7, .vchart.q4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .notes { right: 7.5vw; }
+    h1, .ask { max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="progress" aria-hidden="true"><span id="bar"></span></div>
+  <div class="stage">
+
+    <section class="slide title is-active" data-notes="Druhý úkol rozkládá předpověď denního součtu. Test je celý rok 2013. SHAP říká, o kolik každý vstup tu předpověď posune. Jednotka je kilowatthodina a součet příspěvků je předpověď.">
+      <p class="kicker">Strojové učení 1 · druhý úkol</p>
+      <h1>Co předpověď nese</h1>
+      <p class="lead">Rozklad denní spotřeby metodou SHAP. Kladný příspěvek ji zvedá, záporný ji snižuje.</p>
+      <p class="meta">Test je rok 2013 · Tobias Hočevar</p>
+    </section>
+
+    <section class="slide" data-notes="Cíl je součet 24 hodin. Vstupy jsou známé před dnem: průměr 28 dní, odchylka včerejška, odchylka dne před týdnem, včerejší podíl hodin 17 až 21, den a měsíc. Profil předpovídaného dne v modelu není. Strom má na testu MAE 2,08 kilowatthodiny, přímka 2,11, včerejšek 2,36. SHAP se počítá na stromu se třemi sty stromy, early stopping je vypnutý. Pořadí příspěvků se shoduje s koeficienty přímky.">
+      <p class="kicker">Předpověď</p>
+      <h1>Co se rozkládá</h1>
+      <ul class="clean">
+        <li>Cíl je denní součet v kilowatthodinách.</li>
+        <li>Vstupy: průměr 28 dní, odchylka včera, odchylka před týdnem, včerejší podíl hodin 17–21, den a měsíc.</li>
+        <li>Test je 33&nbsp;147 dní roku 2013. V obou částech je 107 domácností.</li>
+        <li>MAE stromu je 2,08&nbsp;kWh, přímky 2,11, včerejška 2,36.</li>
+      </ul>
+    </section>
+
+    <section class="slide" data-notes="Předpověď je základ plus šest příspěvků. Základ 11,62 kilowatthodiny, přesně 11,617, je průměrná předpověď na učení. Kladný příspěvek předpověď zvedá, záporný ji snižuje. Součet sedí na předpověď na všech 33 147 testovacích dnech, s tolerancí 10 na minus pátou. SHAP čte tento model. Včerejšek v průměru fyzicky je, proto do modelu vstupuje jako odchylka.">
+      <p class="kicker">SHAP</p>
+      <h1>Součet je předpověď</h1>
+      <p class="ask">ŷ = 11,62 + φ₁ + … + φ₆</p>
+      <ul class="clean">
+        <li>Základ 11,62&nbsp;kWh je průměrná předpověď na učení.</li>
+        <li>Každé φ je v kilowatthodinách. Kladné předpověď zvedá, záporné ji snižuje.</li>
+        <li>Součet je předpověď na všech 33&nbsp;147 testovacích dnech.</li>
+      </ul>
+      <p class="legend"><i class="pos"></i>kladný příspěvek <i class="neg"></i>záporný příspěvek</p>
+    </section>
+
+    <section class="slide" data-notes="Průměr absolutního příspěvku na celém testu. Úroveň 6,37 kilowatthodiny, 77 procent. Včerejší odchylka 0,93, tedy 11 procent. Den před týdnem 0,38. Měsíc 0,22, večerní podíl 0,20, den v týdnu 0,16. Kalendář a večerní podíl dohromady 0,58. Model stojí na tom, kolik domácnost brala v posledních čtyřech týdnech.">
+      <p class="kicker">SHAP · průměr |φ| · test 2013</p>
+      <h1>Úroveň nese 77&nbsp;%</h1>
+      <ol class="ranks">
+        <li><span class="name">průměr 28 dní</span><span class="track"><i style="width:100%"></i></span><b>6,37</b><span class="pct">77&nbsp;%</span></li>
+        <li><span class="name">včera − průměr</span><span class="track"><i style="width:14.5%"></i></span><b>0,93</b><span class="pct">11&nbsp;%</span></li>
+        <li><span class="name">před týdnem − průměr</span><span class="track"><i style="width:6%"></i></span><b>0,38</b><span class="pct">4,6&nbsp;%</span></li>
+        <li><span class="name">měsíc</span><span class="track"><i style="width:3.4%"></i></span><b>0,22</b><span class="pct">2,6&nbsp;%</span></li>
+        <li><span class="name">večerní podíl včera</span><span class="track"><i style="width:3.2%"></i></span><b>0,20</b><span class="pct">2,4&nbsp;%</span></li>
+        <li><span class="name">den v týdnu</span><span class="track"><i style="width:2.6%"></i></span><b>0,16</b><span class="pct">2,0&nbsp;%</span></li>
+      </ol>
+      <p class="fine">Průměr |φ| v kWh na 33&nbsp;147 dnech. Dohromady 8,26&nbsp;kWh. Základ φ₀ je 11,62&nbsp;kWh.</p>
+    </section>
+
+    <section class="slide" data-notes="Závislost na celém testu, bez ořezu. SHAP úrovně proti vstupu je skoro přímka se sklonem jedna. Koeficient přímky je 0,99. Včerejší kilowatthodina nad vlastní průměr zvedne předpověď asi o 0,53, stejný koeficient má přímka. Odchylka dne před týdnem má koeficient 0,14. Večerní podíl je plochý mrak. Dál proto mluvím o průměrech příspěvků.">
+      <p class="kicker">Závislost · celý test</p>
+      <h1>Tři sklony</h1>
+      <div class="strip">
+        <div><b>0,99</b><span>sklon SHAP úrovně</span></div>
+        <div><b>0,53</b><span>sklon včerejší odchylky</span></div>
+        <div><b>mrak</b><span>večerní podíl, bez sklonu</span></div>
+      </div>
+      <ul class="clean">
+        <li>Kilowatthodina úrovně navíc zvedne předpověď skoro o tutéž kilowatthodinu.</li>
+        <li>Kilowatthodina včera nad vlastní průměr ji zvedne o půl.</li>
+        <li>Stejné sklony má přímka. Večerní podíl proti nim zůstává plochý.</li>
+      </ul>
+    </section>
+
+    <section class="slide" data-notes="Leden má v testu průměr 14,66 kilowatthodiny, červenec 9,09. Rozdíl 5,6. Průměrný SHAP úrovně je v lednu plus 2,71 a v červenci minus 2,10, dohromady 4,8 z těch 5,6. SHAP měsíce je minus 0,03 a minus 0,06. Únor má úroveň plus 2,88, srpen minus 2,40. Zimní vlna je v nedávné spotřebě té domácnosti. Štítek měsíce leden od července nerozlišuje. Délka pruhu je velikost příspěvku úrovně, barva je znaménko.">
+      <p class="kicker">Průměrný SHAP · leden a červenec</p>
+      <h1>Zima je v okně 28 dní</h1>
+      <div class="strip">
+        <div><b>5,6</b><span>kWh, leden − červenec</span></div>
+        <div><b>4,8</b><span>kWh z toho nese úroveň</span></div>
+      </div>
+      <ul class="waterfall" aria-label="SHAP průměru 28 dní, měřítko plus minus 2,7 kilowatthodiny">
+        <li><span class="lab">leden<small>spotřeba 14,66 kWh</small></span><span class="hbar"><i class="pos" style="width:46%"></i></span><b class="up">+2,71</b></li>
+        <li><span class="lab">červenec<small>spotřeba 9,09 kWh</small></span><span class="hbar"><i class="neg" style="width:35.7%"></i></span><b class="down">−2,10</b></li>
+      </ul>
+      <p class="fine">Pruh je SHAP průměru 28 dní, měřítko ±2,7&nbsp;kWh. SHAP měsíce je v lednu −0,03 a v červenci −0,06.</p>
+    </section>
+
+    <section class="slide tight" data-notes="Vlastní měřítko štítku měsíce, maximum je březen 0,44. Březen minus 0,44, květen minus 0,38, listopad plus 0,41, prosinec plus 0,24. Leden a červenec jsou u nuly. Duben: předpověď 12,45 proti skutečnosti 11,67, tedy plus 0,79. SHAP úrovně v dubnu je plus 1,34 a měsíc přidá jen plus 0,10. Okno 28 dní ještě nese březen. Teplota v datech není. Květen má úroveň už minus 1,22 a štítek ubere dalších 0,38.">
+      <p class="kicker">Průměrný SHAP měsíce · vlastní měřítko</p>
+      <h1>Štítek měsíce</h1>
+      <div class="vchart m12" aria-label="Průměrný SHAP měsíce v roce 2013">
+        <div class="c"><span class="val down">−0,03</span><span class="plot"><i class="neg" style="height:3%"></i></span><span class="name">led</span></div>
+        <div class="c"><span class="val down">−0,14</span><span class="plot"><i class="neg" style="height:15%"></i></span><span class="name">úno</span></div>
+        <div class="c"><span class="val down">−0,44</span><span class="plot"><i class="neg" style="height:46%"></i></span><span class="name">bře</span></div>
+        <div class="c"><span class="val up">+0,10</span><span class="plot"><i class="pos" style="height:11%"></i></span><span class="name">dub</span></div>
+        <div class="c"><span class="val down">−0,38</span><span class="plot"><i class="neg" style="height:40%"></i></span><span class="name">kvě</span></div>
+        <div class="c"><span class="val down">−0,07</span><span class="plot"><i class="neg" style="height:7%"></i></span><span class="name">čvn</span></div>
+        <div class="c"><span class="val down">−0,06</span><span class="plot"><i class="neg" style="height:7%"></i></span><span class="name">čvc</span></div>
+        <div class="c"><span class="val down">−0,03</span><span class="plot"><i class="neg" style="height:3%"></i></span><span class="name">srp</span></div>
+        <div class="c"><span class="val up">+0,13</span><span class="plot"><i class="pos" style="height:14%"></i></span><span class="name">zář</span></div>
+        <div class="c"><span class="val up">+0,21</span><span class="plot"><i class="pos" style="height:22%"></i></span><span class="name">říj</span></div>
+        <div class="c"><span class="val up">+0,41</span><span class="plot"><i class="pos" style="height:43%"></i></span><span class="name">lis</span></div>
+        <div class="c"><span class="val up">+0,24</span><span class="plot"><i class="pos" style="height:25%"></i></span><span class="name">pro</span></div>
+      </div>
+      <p class="call">Duben přestřelí skutečnost o <b>0,79&nbsp;kWh</b>: úroveň má +1,34 a měsíc jen +0,10.</p>
+    </section>
+
+    <section class="slide" data-notes="Průměrný SHAP dne v týdnu. Neděle plus 0,45. Ostatní dny jsou záporné: pondělí minus 0,04, úterý minus 0,09, středa minus 0,04, čtvrtek minus 0,04, pátek minus 0,12, sobota minus 0,07. Průměrná neděle má 11,96 kilowatthodiny, pondělí 11,40. Přímka dává neděli proti pondělí plus 0,72 a sobotě plus 0,25. Na neděli se oba modely shodnou v několika desetinách. Sobotu si dělí jinak. První úkol měřil podíl večerního tvaru. Denní součet má neděle o půl kilowatthodiny vyšší než pondělí.">
+      <p class="kicker">Průměrný SHAP dne v týdnu</p>
+      <h1>Neděle přidá 0,45</h1>
+      <div class="vchart w7" aria-label="Průměrný SHAP dne v týdnu">
+        <div class="c"><span class="val down">−0,04</span><span class="plot"><i class="neg" style="height:4%"></i></span><span class="name">po</span></div>
+        <div class="c"><span class="val down">−0,09</span><span class="plot"><i class="neg" style="height:8%"></i></span><span class="name">út</span></div>
+        <div class="c"><span class="val down">−0,04</span><span class="plot"><i class="neg" style="height:4%"></i></span><span class="name">st</span></div>
+        <div class="c"><span class="val down">−0,04</span><span class="plot"><i class="neg" style="height:4%"></i></span><span class="name">čt</span></div>
+        <div class="c"><span class="val down">−0,12</span><span class="plot"><i class="neg" style="height:11%"></i></span><span class="name">pá</span></div>
+        <div class="c"><span class="val down">−0,07</span><span class="plot"><i class="neg" style="height:6%"></i></span><span class="name">so</span></div>
+        <div class="c"><span class="val up">+0,45</span><span class="plot"><i class="pos" style="height:42%"></i></span><span class="name">ne</span></div>
+      </div>
+      <p class="fine">Neděle má průměr 11,96&nbsp;kWh, pondělí 11,40. Přímka dává neděli +0,72 a sobotě +0,25. Strom sobotě −0,07.</p>
+    </section>
+
+    <section class="slide" data-notes="Kvartily včerejšího podílu hodin 17 až 21. Průměrný SHAP je minus 0,32, plus 0,01, plus 0,14 a plus 0,12. Mezi třetím a čtvrtým kvartilem příspěvek neroste. Surová spotřeba v těch kvartilech je 10,35, 11,19, 12,06 a 12,44 kilowatthodiny. Většinu tohoto schodu drží úroveň, kterou průměr 28 dní už zná. Lineární koeficient 1,45 na celou jednotku podílu dává přes mezikvartilové rozpětí 0,22 až 0,35 asi 0,2 kilowatthodiny. Večerní špička z prvního úkolu je popis dne t. Sem z ní zbývá včerejší podíl.">
+      <p class="kicker">Průměrný SHAP včerejšího podílu 17–21</p>
+      <h1>Večer jsou desetiny</h1>
+      <div class="vchart q4" aria-label="SHAP podle kvartilu včerejšího večerního podílu">
+        <div class="c"><span class="val down">−0,32</span><span class="plot"><i class="neg" style="height:42%"></i></span><span class="name">do 0,22</span><span class="kwh">10,3&nbsp;kWh</span></div>
+        <div class="c"><span class="val up">+0,01</span><span class="plot"><i class="pos" style="height:1%"></i></span><span class="name">0,22–0,28</span><span class="kwh">11,2&nbsp;kWh</span></div>
+        <div class="c"><span class="val up">+0,14</span><span class="plot"><i class="pos" style="height:19%"></i></span><span class="name">0,28–0,35</span><span class="kwh">12,1&nbsp;kWh</span></div>
+        <div class="c"><span class="val up">+0,12</span><span class="plot"><i class="pos" style="height:16%"></i></span><span class="name">nad 0,35</span><span class="kwh">12,4&nbsp;kWh</span></div>
+      </div>
+      <p class="fine">Číslo nad pruhem je SHAP v kWh, pod ním průměrná spotřeba kvartilu. Schod 10,3 až 12,4&nbsp;kWh drží hlavně úroveň.</p>
+    </section>
+
+    <section class="slide tight" data-notes="Pravidlo bylo dané předem: den, jehož předpověď je nejblíž mediánu své skupiny. Remízu rozhodne identifikátor a datum. Středa 18. prosince 2013, MAC000111. Úroveň 10,39 ubere 1,38, včerejší odchylka minus 0,35 ubere 0,17, den před týdnem přidá nulu, večerní podíl 0,32 přidá 0,13, středa ubere 0,07, prosinec přidá 0,20. Předpověď 10,30, skutečnost 7,87. Den spadl o 2,4 kilowatthodiny a vstupy to nevidí. Neděle 14. července 2013, MAC000067. Úroveň 6,40 ubere 5,15. Včerejšek byl o 3,81 nad úrovní a vrátí 1,13. Den před týdnem přidá 0,21, večerní podíl 0,21 ubere 0,17, neděle přidá 0,45, červenec ubere 0,10. Předpověď 7,98, skutečnost 8,31. Oba rozklady mají stejné měřítko, plus minus 5,2 kilowatthodiny, a základ 11,62.">
+      <p class="kicker">Lokální SHAP · stejné měřítko ±5,2&nbsp;kWh</p>
+      <h1>Dva dny z testu</h1>
+      <div class="pair">
+        <article>
+          <p class="when">středa 18.&nbsp;12.&nbsp;2013 · MAC000111</p>
+          <h2>Zimní pracovní den</h2>
+          <ul class="waterfall">
+            <li><span class="lab">průměr 28 dní<small>10,39 kWh</small></span><span class="hbar"><i class="neg" style="width:12.4%"></i></span><b class="down">−1,38</b></li>
+            <li><span class="lab">včera − průměr<small>−0,35 kWh</small></span><span class="hbar"><i class="neg" style="width:1.5%"></i></span><b class="down">−0,17</b></li>
+            <li><span class="lab">před 7 dny<small>+0,13 kWh</small></span><span class="hbar"><i class="neg" style="width:0.2%"></i></span><b class="down">−0,02</b></li>
+            <li><span class="lab">večer včera<small>podíl 0,32</small></span><span class="hbar"><i class="pos" style="width:1.1%"></i></span><b class="up">+0,13</b></li>
+            <li><span class="lab">středa</span><span class="hbar"><i class="neg" style="width:0.7%"></i></span><b class="down">−0,07</b></li>
+            <li><span class="lab">prosinec</span><span class="hbar"><i class="pos" style="width:1.8%"></i></span><b class="up">+0,20</b></li>
+          </ul>
+          <p class="outcome">11,62 → předpověď <b>10,30</b> · skutečnost <b>7,87</b></p>
+        </article>
+        <article>
+          <p class="when">neděle 14.&nbsp;7.&nbsp;2013 · MAC000067</p>
+          <h2>Letní neděle</h2>
+          <ul class="waterfall">
+            <li><span class="lab">průměr 28 dní<small>6,40 kWh</small></span><span class="hbar"><i class="neg" style="width:46%"></i></span><b class="down">−5,15</b></li>
+            <li><span class="lab">včera − průměr<small>+3,81 kWh</small></span><span class="hbar"><i class="pos" style="width:10.1%"></i></span><b class="up">+1,13</b></li>
+            <li><span class="lab">před 7 dny<small>+1,74 kWh</small></span><span class="hbar"><i class="pos" style="width:1.9%"></i></span><b class="up">+0,21</b></li>
+            <li><span class="lab">večer včera<small>podíl 0,21</small></span><span class="hbar"><i class="neg" style="width:1.5%"></i></span><b class="down">−0,17</b></li>
+            <li><span class="lab">neděle</span><span class="hbar"><i class="pos" style="width:4%"></i></span><b class="up">+0,45</b></li>
+            <li><span class="lab">červenec</span><span class="hbar"><i class="neg" style="width:0.9%"></i></span><b class="down">−0,10</b></li>
+          </ul>
+          <p class="outcome">11,62 → předpověď <b>7,98</b> · skutečnost <b>8,31</b></p>
+        </article>
+      </div>
+      <p class="legend"><i class="pos"></i>zvedá <i class="neg"></i>snižuje · den nejblíž mediánu své skupiny, základ obou rozkladů je 11,62&nbsp;kWh</p>
+    </section>
+
+    <section class="slide close" data-notes="Tři věty, pak otázky. Na dotaz, proč strom, když přímka stačí: SHAP a koeficienty říkají totéž pořadí, sobotu si dělí jinak o desetiny. Na dotaz k večerní špičce z prvního úkolu: ta je popis dne t, sem z ní zbývá včerejší podíl v desetinách. Na dotaz k teplu: duben, úroveň plus 1,34 a měsíc plus 0,10. Na dotaz ke vzorku: 107 domácností standardního tarifu, ne všech 5 567. Vánoce 24. až 26. prosince mají MAE 3,93 proti 2,53 ve zbytku prosince, průměrné reziduum minus 0,22. Nejnižší předpověď v testu je minus 1,4 kilowatthodiny.">
+      <p class="kicker">Závěr</p>
+      <p class="verdict">Předpověď stojí na nedávné úrovni domácnosti. Měsíc a neděle přidávají desetiny tam, kde se okno 28 dní opožďuje. Včerejší večerní tvar zůstává v desetinách.</p>
+      <h1>Děkuji za pozornost</h1>
+      <p class="lead">Prostor pro otázky</p>
+    </section>
+
+  </div>
+  <footer class="chrome">
+    <div class="counter" id="counter">01  /  11</div>
+    <div class="hints">šipky · mezerník · N poznámky · F celá obrazovka</div>
+    <div class="nav">
+      <button type="button" id="prev">Předchozí</button>
+      <button type="button" id="next">Další</button>
+    </div>
+  </footer>
+  <aside class="notes" id="notes">
+    <p class="label">Poznámky k mluvení</p>
+    <p class="body" id="notes-body"></p>
+  </aside>
+</div>
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var bar = document.getElementById("bar");
+  var counter = document.getElementById("counter");
+  var notes = document.getElementById("notes");
+  var notesBody = document.getElementById("notes-body");
+  var prev = document.getElementById("prev");
+  var next = document.getElementById("next");
+  var index = 0;
+  var notesOn = false;
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  function render() {
+    slides.forEach(function (slide, i) {
+      slide.classList.toggle("is-active", i === index);
+    });
+    counter.textContent = pad(index + 1) + "  /  " + pad(slides.length);
+    bar.style.width = ((index + 1) / slides.length * 100) + "%";
+    notesBody.textContent = slides[index].getAttribute("data-notes") || "";
+    prev.disabled = index === 0;
+    next.disabled = index === slides.length - 1;
+    var hash = "#" + (index + 1);
+    if (location.hash !== hash) history.replaceState(null, "", hash);
+  }
+
+  function go(n) {
+    index = Math.max(0, Math.min(slides.length - 1, n));
+    render();
+  }
+
+  prev.addEventListener("click", function () { go(index - 1); });
+  next.addEventListener("click", function () { go(index + 1); });
+
+  document.addEventListener("keydown", function (e) {
+    var onButton = e.target.closest && e.target.closest("button");
+    if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown") {
+      e.preventDefault();
+      go(index + 1);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
+      e.preventDefault();
+      go(index - 1);
+    } else if (e.key === " " && !onButton) {
+      e.preventDefault();
+      go(index + 1);
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      go(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      go(slides.length - 1);
+    } else if (e.key === "n" || e.key === "N") {
+      notesOn = !notesOn;
+      notes.classList.toggle("is-open", notesOn);
+    } else if (e.key === "f" || e.key === "F") {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+  });
+
+  var start = parseInt(String(location.hash).replace("#", ""), 10);
+  if (!isNaN(start)) index = Math.max(0, Math.min(slides.length - 1, start - 1));
+  render();
+})();
+</script>
+</body>
+</html>
