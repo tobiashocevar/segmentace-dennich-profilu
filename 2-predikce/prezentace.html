@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Predikce denní spotřeby a vysvětlení SHAP</title>
+<title>Co předpověď nese: SHAP denní spotřeby</title>
 <style>
   :root {
     --bg: #101114;
@@ -265,27 +265,149 @@
 
   .ranks {
     display: grid;
-    gap: 0.62rem;
-    max-width: 46rem;
+    gap: 0.55rem;
+    max-width: 48rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
   .ranks li {
     display: grid;
-    grid-template-columns: 13.5rem 1fr 5.2rem;
-    gap: 0.85rem;
+    grid-template-columns: 13.2rem 1fr 3.5rem 3.4rem;
+    gap: 0.75rem;
     align-items: center;
   }
   .ranks .name { font-size: 1.02rem; }
-  .track { height: 8px; background: var(--rest); }
+  .track { height: 10px; background: var(--rest); }
   .track i { display: block; height: 100%; background: var(--accent); }
-  .ranks b {
+  .ranks b, .waterfall b, .level b {
     text-align: right;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     letter-spacing: -0.03em;
   }
+  .pct {
+    color: var(--faint);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.92rem;
+  }
+  .up { color: #f0c27a; }
+  .down { color: #c5d4e6; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.15rem;
+    align-items: center;
+    margin: 0;
+    color: var(--faint);
+    font-size: 0.82rem;
+  }
+  .legend i {
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.45rem;
+    margin-right: 0.35rem;
+    vertical-align: 0.05em;
+  }
+  .legend i.pos, .hbar .pos, .vchart .pos { background: var(--accent); }
+  .legend i.neg, .hbar .neg, .vchart .neg { background: var(--night); }
+
+  .waterfall {
+    display: grid;
+    gap: 0.42rem;
+    margin: 0.35rem 0 0;
+    padding: 0;
+    list-style: none;
+    max-width: 40rem;
+  }
+  .waterfall li {
+    display: grid;
+    grid-template-columns: 8.6rem 1fr 3.5rem;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .waterfall .lab { font-size: 0.92rem; line-height: 1.15; }
+  .waterfall .lab small {
+    display: block;
+    color: var(--faint);
+    font-size: 0.72rem;
+  }
+  .hbar {
+    position: relative;
+    height: 11px;
+    background: linear-gradient(var(--line), var(--line)) center / 1px 150% no-repeat;
+  }
+  .hbar i {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    min-width: 2px;
+  }
+  .hbar .pos { left: 50%; }
+  .hbar .neg { right: 50%; }
+  .outcome {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .outcome b { color: var(--text); font-weight: 600; }
+
+  .level {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr 4.2rem;
+    gap: 0.75rem;
+    align-items: center;
+    max-width: 36rem;
+  }
+  .level span { color: var(--muted); }
+
+  .vchart {
+    display: grid;
+    gap: 0.55rem;
+    max-width: 52rem;
+  }
+  .vchart.m12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .vchart.w7 { grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 36rem; }
+  .vchart.q4 { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 36rem; }
+  .vchart .plot { height: 8.5rem; }
+  .vchart.w7 .plot { height: 7.5rem; }
+  .vchart .c {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    justify-items: center;
+    min-width: 0;
+    gap: 0.28rem;
+  }
+  .vchart.q4 .c { grid-template-rows: auto 1fr auto auto; }
+  .vchart .val {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+  .vchart .plot {
+    width: 100%;
+    position: relative;
+    background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+  }
+  .vchart .plot i {
+    position: absolute;
+    left: 22%;
+    width: 56%;
+    min-height: 2px;
+  }
+  .vchart .pos { bottom: 50%; }
+  .vchart .neg { top: 50%; }
+  .vchart .name, .vchart .kwh {
+    color: var(--faint);
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  .tight { gap: 0.8rem; }
+  .tight h1 { font-size: clamp(1.7rem, 3vw, 2.6rem); }
 
   .strip {
     display: grid;
@@ -360,10 +482,11 @@
   .notes p.body { margin: 0; color: var(--muted); font-size: 0.98rem; line-height: 1.4; }
 
   @media (max-width: 900px) {
-    .stats, .pair, .strip { grid-template-columns: 1fr; }
+    .stats, .pair, .strip, .level { grid-template-columns: 1fr; }
     .flow { grid-template-columns: 1fr; }
     .arrow { transform: rotate(90deg); justify-self: center; }
-    .ranks li { grid-template-columns: 1fr; gap: 0.25rem; }
+    .ranks li, .waterfall li { grid-template-columns: 1fr; gap: 0.25rem; }
+    .vchart.m12, .vchart.w7, .vchart.q4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .notes { right: 7.5vw; }
     h1, .ask { max-width: none; }
   }
@@ -374,182 +497,163 @@
   <div class="progress" aria-hidden="true"><span id="bar"></span></div>
   <div class="stage">
 
-    <section class="slide title is-active" data-notes="Druhý úkol ze Strojového učení 1 navazuje na segmentaci denních profilů. Místo shlukování tvaru se předpovídá denní součet v kilowatthodinách. Vysvětlení je SHAP: o kolik každý vstup posune předpověď. Testem je celý rok 2013.">
+    <section class="slide title is-active" data-notes="Druhý úkol rozkládá předpověď denního součtu. Test je celý rok 2013. SHAP říká, o kolik každý vstup tu předpověď posune. Jednotka je kilowatthodina a součet příspěvků je předpověď.">
       <p class="kicker">Strojové učení 1 · druhý úkol</p>
-      <h1>Predikce denní spotřeby a její vysvětlení</h1>
-      <p class="lead">Gradient boosting na dnech londýnských domácností a rozklad předpovědi metodou SHAP</p>
+      <h1>Co předpověď nese</h1>
+      <p class="lead">Rozklad denní spotřeby metodou SHAP. Kladný příspěvek ji zvedá, záporný ji snižuje.</p>
       <p class="meta">Test je rok 2013 · Tobias Hočevar</p>
     </section>
 
-    <section class="slide" data-notes="Čtyři kroky. Nejdřív, co model v den t smí vidět a co nesmí. Pak chyba proti větě zítra bude jako včera. Potom rozklad SHAP. Nakonec dva konkrétní dny a hranice, za kterou výsledek neplatí.">
-      <p class="kicker">Osnova</p>
-      <h1>Struktura</h1>
-      <ol class="agenda">
-        <li><span>01</span>Co model smí vidět před začátkem dne</li>
-        <li><span>02</span>Chyba proti předpovědi „jako včera“</li>
-        <li><span>03</span>Rozklad předpovědi metodou SHAP</li>
-        <li><span>04</span>Dva dny a hranice platnosti</li>
-      </ol>
-    </section>
-
-    <section class="slide" data-notes="První úkol ukázal tři tvary a to, že večerní špička je častější v zimě a v pracovním týdnu. Tahle otázka je jiná: denní součet, ne tvar. Profil dne t by odpověď prozradil, proto v modelu není. Ptáme se, jestli kalendář a včerejší tvar přidají něco nad nedávnou úroveň téže domácnosti.">
-      <p class="kicker">Otázka</p>
-      <p class="ask">O kolik se den odchýlí od nedávné úrovně domácnosti?</p>
-      <p class="ask-sub">Kalendář a včerejší podíl hodin 17–21 smí předpověď posunout jen tím, co je známé před dnem. Profil toho dne model nevidí.</p>
-    </section>
-
-    <section class="slide" data-notes="Čištění je stejné jako u segmentace. Kompletní den má 48 půlhodin, tarif je jen Std, domácnost uťatá hranicí bloku je pryč. V roce 2013 je 35 959 celých dní. Do testu jich vejde 33 147, protože den potřebuje včerejšek, den před týdnem a aspoň 14 celých dní v okně 28. Učení je všechno před 1. lednem 2013, tedy hlavně rok 2012, a jsou v něm všechny měsíce. Žádná domácnost není jen v testu. Leden a únor 2014 se nepoužijí.">
-      <p class="kicker">Vzorek</p>
-      <h1>Stejná měření, jiný řez</h1>
-      <div class="stats">
-        <div class="stat"><b>107</b><span>domácností v obou částech</span></div>
-        <div class="stat"><b>33&nbsp;040</b><span>učicích dní, před rokem 2013</span></div>
-        <div class="stat"><b>33&nbsp;147</b><span>testovacích dní roku 2013</span></div>
-        <div class="stat"><b>Std</b><span>pouze standardní tarif</span></div>
-      </div>
+    <section class="slide" data-notes="Cíl je součet 24 hodin. Vstupy jsou známé před dnem: průměr 28 dní, odchylka včerejška, odchylka dne před týdnem, včerejší podíl hodin 17 až 21, den a měsíc. Profil předpovídaného dne v modelu není. Strom má na testu MAE 2,08 kilowatthodiny, přímka 2,11, včerejšek 2,36. SHAP se počítá na stromu se třemi sty stromy, early stopping je vypnutý. Pořadí příspěvků se shoduje s koeficienty přímky.">
+      <p class="kicker">Předpověď</p>
+      <h1>Co se rozkládá</h1>
       <ul class="clean">
-        <li>Z 35&nbsp;959 celých dní roku 2013 jich pravidlo historie pustí 33&nbsp;147.</li>
-        <li>Náhodný řez by dal zítřek téže domácnosti do učení a dnešek do testu.</li>
+        <li>Cíl je denní součet v kilowatthodinách.</li>
+        <li>Vstupy: průměr 28 dní, odchylka včera, odchylka před týdnem, včerejší podíl hodin 17–21, den a měsíc.</li>
+        <li>Test je 33&nbsp;147 dní roku 2013. V obou částech je 107 domácností.</li>
+        <li>MAE stromu je 2,08&nbsp;kWh, přímky 2,11, včerejška 2,36.</li>
       </ul>
     </section>
 
-    <section class="slide" data-notes="Průměr 28 dní je úroveň. Včerejšek a stejný den před týdnem vstupují jako odchylka od ní. Surový včerejšek s průměrem koreluje přes 0,9 a SHAP by si jejich společný signál dělil. Lineární model na odchylkách dává stejné předpovědi jako na surových zpožděních. U stromu je rozdíl tři setiny kilowatthodiny. Večerní podíl je stejné okno 17 až 21 jako u shluků. Den v týdnu a měsíc jsou známé dopředu. Identifikátor domácnosti ve vstupu není.">
-      <p class="kicker">Vstupy</p>
-      <h1>Co je známé na začátku dne</h1>
-      <div class="flow">
-        <div class="step"><b>průměr 28 dní</b><span>aspoň 14 celých dní</span></div>
-        <div class="arrow" aria-hidden="true">→</div>
-        <div class="step"><b>dvě odchylky</b><span>včera a před týdnem</span></div>
-        <div class="arrow" aria-hidden="true">→</div>
-        <div class="step"><b>kalendář</b><span>den, měsíc, večerní podíl</span></div>
-      </div>
+    <section class="slide" data-notes="Předpověď je základ plus šest příspěvků. Základ 11,62 kilowatthodiny, přesně 11,617, je průměrná předpověď na učení. Kladný příspěvek předpověď zvedá, záporný ji snižuje. Součet sedí na předpověď na všech 33 147 testovacích dnech, s tolerancí 10 na minus pátou. SHAP čte tento model. Včerejšek v průměru fyzicky je, proto do modelu vstupuje jako odchylka.">
+      <p class="kicker">SHAP</p>
+      <h1>Součet je předpověď</h1>
+      <p class="ask">ŷ = 11,62 + φ₁ + … + φ₆</p>
       <ul class="clean">
-        <li>Hodiny dne, který se předpovídá, v modelu nejsou.</li>
-        <li>Chybějící včerejšek se nedoplňuje. Den z matice vypadne.</li>
+        <li>Základ 11,62&nbsp;kWh je průměrná předpověď na učení.</li>
+        <li>Každé φ je v kilowatthodinách. Kladné předpověď zvedá, záporné ji snižuje.</li>
+        <li>Součet je předpověď na všech 33&nbsp;147 testovacích dnech.</li>
       </ul>
+      <p class="legend"><i class="pos"></i>kladný příspěvek <i class="neg"></i>záporný příspěvek</p>
     </section>
 
-    <section class="slide" data-notes="Tři naivní předpovědi nepoužívají kalendář. Včerejšek je z nich nejlepší, R dvě 0,83. Průměr 28 dní je jako předpověď horší, ve modelu přesto zůstává, protože odchylky se od něj odečítají. Přímka má MAE 2,109 a R dvě 0,874. Strom má MAE 2,082 a R dvě 0,867. Absolutní chyba klesne o tři setiny, podíl vysvětleného rozptylu ne. Proti včerejšku je to 0,28 kilowatthodiny, asi 12 procent. Na učení má strom MAE 1,85. Tři sta stromů se na učicí dny přitáhne víc, než kolik z toho v roce 2013 zůstane. Počet stromů se nevolil podle testu.">
-      <p class="kicker">Test · rok 2013</p>
-      <h1>Chyba proti včerejšku</h1>
-      <table>
-        <thead>
-          <tr>
-            <th>Předpověď</th>
-            <th>MAE<small>kWh, nižší lépe</small></th>
-            <th>RMSE<small>kWh</small></th>
-            <th>R²</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>včerejšek</td>
-            <td>2,358</td>
-            <td>3,990</td>
-            <td>0,833</td>
-          </tr>
-          <tr>
-            <td>průměr 28 dní</td>
-            <td>2,424</td>
-            <td>4,118</td>
-            <td>0,822</td>
-          </tr>
-          <tr>
-            <td>stejný den před týdnem</td>
-            <td>2,774</td>
-            <td>4,870</td>
-            <td>0,751</td>
-          </tr>
-          <tr>
-            <td>lineární regrese</td>
-            <td>2,109</td>
-            <td>3,465</td>
-            <td>0,874</td>
-          </tr>
-          <tr>
-            <td>gradient boosting</td>
-            <td>2,082</td>
-            <td>3,556</td>
-            <td>0,867</td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="call">Proti včerejšku ubere boosting <b>0,28 kWh</b>. Přímka je na tři setiny stejně blízko.</p>
-      <p class="fine">Průměrný testovací den má 11,51&nbsp;kWh. MAE 2,08&nbsp;kWh je asi 18&nbsp;% toho průměru. Hyperparametry stromu jsou zafixované před pohledem na rok 2013: 300 stromů, early stopping vypnutý.</p>
-    </section>
-
-    <section class="slide" data-notes="SHAP rozepíše předpověď na základ 11,62 kilowatthodiny a šest příspěvků. Základ je průměrná předpověď na učení. Jednotka je kilowatthodina a součet se rovná předpovědi. Průměr absolutního příspěvku úrovně je 6,37, tedy 77 procent. Včerejší odchylka je druhá, 0,93. Kalendář a večerní podíl jsou dohromady pod půl kilowatthodiny. Závislost úrovně na vstupu je skoro přímka se sklonem jedna, stejně jako koeficient 0,99. Včerejší kilowatthodina nad vlastní průměr zvedne předpověď asi o půl kilowatthodiny, koeficient 0,53. SHAP čte model, ne zásah do domácnosti.">
-      <p class="kicker">SHAP · test 2013</p>
-      <h1>Co předpověď nese</h1>
+    <section class="slide" data-notes="Průměr absolutního příspěvku na celém testu. Úroveň 6,37 kilowatthodiny, 77 procent. Včerejší odchylka 0,93, tedy 11 procent. Den před týdnem 0,38. Měsíc 0,22, večerní podíl 0,20, den v týdnu 0,16. Kalendář a večerní podíl dohromady 0,58. Model stojí na tom, kolik domácnost brala v posledních čtyřech týdnech.">
+      <p class="kicker">SHAP · průměr |φ| · test 2013</p>
+      <h1>Úroveň nese 77&nbsp;%</h1>
       <ol class="ranks">
-        <li><span class="name">průměr 28 dní</span><span class="track"><i style="width:100%"></i></span><b>6,37</b></li>
-        <li><span class="name">včera − průměr</span><span class="track"><i style="width:14.5%"></i></span><b>0,93</b></li>
-        <li><span class="name">před týdnem − průměr</span><span class="track"><i style="width:6%"></i></span><b>0,38</b></li>
-        <li><span class="name">měsíc</span><span class="track"><i style="width:3.4%"></i></span><b>0,22</b></li>
-        <li><span class="name">večerní podíl včera</span><span class="track"><i style="width:3.2%"></i></span><b>0,20</b></li>
-        <li><span class="name">den v týdnu</span><span class="track"><i style="width:2.6%"></i></span><b>0,16</b></li>
+        <li><span class="name">průměr 28 dní</span><span class="track"><i style="width:100%"></i></span><b>6,37</b><span class="pct">77&nbsp;%</span></li>
+        <li><span class="name">včera − průměr</span><span class="track"><i style="width:14.5%"></i></span><b>0,93</b><span class="pct">11&nbsp;%</span></li>
+        <li><span class="name">před týdnem − průměr</span><span class="track"><i style="width:6%"></i></span><b>0,38</b><span class="pct">4,6&nbsp;%</span></li>
+        <li><span class="name">měsíc</span><span class="track"><i style="width:3.4%"></i></span><b>0,22</b><span class="pct">2,6&nbsp;%</span></li>
+        <li><span class="name">večerní podíl včera</span><span class="track"><i style="width:3.2%"></i></span><b>0,20</b><span class="pct">2,4&nbsp;%</span></li>
+        <li><span class="name">den v týdnu</span><span class="track"><i style="width:2.6%"></i></span><b>0,16</b><span class="pct">2,0&nbsp;%</span></li>
       </ol>
-      <p class="fine">Průměr absolutního příspěvku v kWh. Úroveň má 77&nbsp;% součtu. Základ φ₀ je 11,62&nbsp;kWh.</p>
+      <p class="fine">Průměr |φ| v kWh na 33&nbsp;147 dnech. Dohromady 8,26&nbsp;kWh. Základ φ₀ je 11,62&nbsp;kWh.</p>
     </section>
 
-    <section class="slide" data-notes="Leden má v testu průměr 14,66 kilowatthodiny, červenec 9,09. Rozdíl 5,6. Příspěvek úrovně je v lednu plus 2,71 a v červenci minus 2,10, dohromady 4,8 z těch 5,6. Štítek měsíce je v lednu minus 0,03 a v červenci minus 0,06. Leden od července nerozlišuje. Listopad přidá 0,41 a březen ubere 0,44, protože sezóna se láme rychleji než okno 28 dní. Duben model přestřelí o 0,79: průměr ještě nese březen a měsíc přidá jen desetinu. Teplota v datech není. Neděle má průměrný příspěvek plus 0,45. Lineární model jí proti pondělí dává plus 0,72. Včerejší večerní podíl se mezi krajními kvartily pohne o pár desetin. Surový schod spotřeby v těch kvartilech je z 10,3 na 12,4, většina je ale úroveň, kterou průměr už drží.">
-      <p class="kicker">Kalendář</p>
-      <h1>Sezóna je v nedávné spotřebě</h1>
-      <div class="strip" aria-label="Lednový a červencový rozdíl a jeho část v úrovni">
+    <section class="slide" data-notes="Závislost na celém testu, bez ořezu. SHAP úrovně proti vstupu je skoro přímka se sklonem jedna. Koeficient přímky je 0,99. Včerejší kilowatthodina nad vlastní průměr zvedne předpověď asi o 0,53, stejný koeficient má přímka. Odchylka dne před týdnem má koeficient 0,14. Večerní podíl je plochý mrak. Dál proto mluvím o průměrech příspěvků.">
+      <p class="kicker">Závislost · celý test</p>
+      <h1>Tři sklony</h1>
+      <div class="strip">
+        <div><b>0,99</b><span>sklon SHAP úrovně</span></div>
+        <div><b>0,53</b><span>sklon včerejší odchylky</span></div>
+        <div><b>mrak</b><span>večerní podíl, bez sklonu</span></div>
+      </div>
+      <ul class="clean">
+        <li>Kilowatthodina úrovně navíc zvedne předpověď skoro o tutéž kilowatthodinu.</li>
+        <li>Kilowatthodina včera nad vlastní průměr ji zvedne o půl.</li>
+        <li>Stejné sklony má přímka. Večerní podíl proti nim zůstává plochý.</li>
+      </ul>
+    </section>
+
+    <section class="slide" data-notes="Leden má v testu průměr 14,66 kilowatthodiny, červenec 9,09. Rozdíl 5,6. Průměrný SHAP úrovně je v lednu plus 2,71 a v červenci minus 2,10, dohromady 4,8 z těch 5,6. SHAP měsíce je minus 0,03 a minus 0,06. Únor má úroveň plus 2,88, srpen minus 2,40. Zimní vlna je v nedávné spotřebě té domácnosti. Štítek měsíce leden od července nerozlišuje. Délka pruhu je velikost příspěvku úrovně, barva je znaménko.">
+      <p class="kicker">Průměrný SHAP · leden a červenec</p>
+      <h1>Zima je v okně 28 dní</h1>
+      <div class="strip">
         <div><b>5,6</b><span>kWh, leden − červenec</span></div>
         <div><b>4,8</b><span>kWh z toho nese úroveň</span></div>
-        <div><b>0,45</b><span>kWh přidá neděle</span></div>
       </div>
-      <ul class="clean">
-        <li>Štítek měsíce je v lednu −0,03&nbsp;kWh a v červenci −0,06. Listopad přidá 0,41.</li>
-        <li>Duben leží o 0,79&nbsp;kWh nad skutečností. Okno 28 dní ještě nese březen.</li>
-        <li>Včerejší večerní tvar, návaznost na shluky, hýbe předpovědí o desetiny.</li>
+      <ul class="waterfall" aria-label="SHAP průměru 28 dní, měřítko plus minus 2,7 kilowatthodiny">
+        <li><span class="lab">leden<small>spotřeba 14,66 kWh</small></span><span class="hbar"><i class="pos" style="width:46%"></i></span><b class="up">+2,71</b></li>
+        <li><span class="lab">červenec<small>spotřeba 9,09 kWh</small></span><span class="hbar"><i class="neg" style="width:35.7%"></i></span><b class="down">−2,10</b></li>
       </ul>
+      <p class="fine">Pruh je SHAP průměru 28 dní, měřítko ±2,7&nbsp;kWh. SHAP měsíce je v lednu −0,03 a v červenci −0,06.</p>
     </section>
 
-    <section class="slide" data-notes="Pravidlo bylo dané předem. Zimní pracovní den je prosincový všední den, jehož předpověď je nejblíž mediánu prosincových všedních předpovědí. Letní neděle stejně v červenci. Remízu rozhodne identifikátor a datum. Středa 18. prosince má úroveň 10,4, ta ubere 1,38, prosinec přidá 0,20. Předpověď 10,30, skutečnost 7,87. Den spadl o dva a půl kilowatthodiny pod vlastní úroveň a vstupy to nevidí. Neděle 14. července má úroveň 6,4 a ta ubere 5,15. Včerejšek byl o 3,8 nad úrovní a vrátí 1,13. Neděle přidá 0,45. Předpověď 7,98, skutečnost 8,31. Pořadí je stejné jako v globálním SHAP.">
-      <p class="kicker">Lokální rozklad</p>
+    <section class="slide tight" data-notes="Vlastní měřítko štítku měsíce, maximum je březen 0,44. Březen minus 0,44, květen minus 0,38, listopad plus 0,41, prosinec plus 0,24. Leden a červenec jsou u nuly. Duben: předpověď 12,45 proti skutečnosti 11,67, tedy plus 0,79. SHAP úrovně v dubnu je plus 1,34 a měsíc přidá jen plus 0,10. Okno 28 dní ještě nese březen. Teplota v datech není. Květen má úroveň už minus 1,22 a štítek ubere dalších 0,38.">
+      <p class="kicker">Průměrný SHAP měsíce · vlastní měřítko</p>
+      <h1>Štítek měsíce</h1>
+      <div class="vchart m12" aria-label="Průměrný SHAP měsíce v roce 2013">
+        <div class="c"><span class="val down">−0,03</span><span class="plot"><i class="neg" style="height:3%"></i></span><span class="name">led</span></div>
+        <div class="c"><span class="val down">−0,14</span><span class="plot"><i class="neg" style="height:15%"></i></span><span class="name">úno</span></div>
+        <div class="c"><span class="val down">−0,44</span><span class="plot"><i class="neg" style="height:46%"></i></span><span class="name">bře</span></div>
+        <div class="c"><span class="val up">+0,10</span><span class="plot"><i class="pos" style="height:11%"></i></span><span class="name">dub</span></div>
+        <div class="c"><span class="val down">−0,38</span><span class="plot"><i class="neg" style="height:40%"></i></span><span class="name">kvě</span></div>
+        <div class="c"><span class="val down">−0,07</span><span class="plot"><i class="neg" style="height:7%"></i></span><span class="name">čvn</span></div>
+        <div class="c"><span class="val down">−0,06</span><span class="plot"><i class="neg" style="height:7%"></i></span><span class="name">čvc</span></div>
+        <div class="c"><span class="val down">−0,03</span><span class="plot"><i class="neg" style="height:3%"></i></span><span class="name">srp</span></div>
+        <div class="c"><span class="val up">+0,13</span><span class="plot"><i class="pos" style="height:14%"></i></span><span class="name">zář</span></div>
+        <div class="c"><span class="val up">+0,21</span><span class="plot"><i class="pos" style="height:22%"></i></span><span class="name">říj</span></div>
+        <div class="c"><span class="val up">+0,41</span><span class="plot"><i class="pos" style="height:43%"></i></span><span class="name">lis</span></div>
+        <div class="c"><span class="val up">+0,24</span><span class="plot"><i class="pos" style="height:25%"></i></span><span class="name">pro</span></div>
+      </div>
+      <p class="call">Duben přestřelí skutečnost o <b>0,79&nbsp;kWh</b>: úroveň má +1,34 a měsíc jen +0,10.</p>
+    </section>
+
+    <section class="slide" data-notes="Průměrný SHAP dne v týdnu. Neděle plus 0,45. Ostatní dny jsou záporné: pondělí minus 0,04, úterý minus 0,09, středa minus 0,04, čtvrtek minus 0,04, pátek minus 0,12, sobota minus 0,07. Průměrná neděle má 11,96 kilowatthodiny, pondělí 11,40. Přímka dává neděli proti pondělí plus 0,72 a sobotě plus 0,25. Na neděli se oba modely shodnou v několika desetinách. Sobotu si dělí jinak. První úkol měřil podíl večerního tvaru. Denní součet má neděle o půl kilowatthodiny vyšší než pondělí.">
+      <p class="kicker">Průměrný SHAP dne v týdnu</p>
+      <h1>Neděle přidá 0,45</h1>
+      <div class="vchart w7" aria-label="Průměrný SHAP dne v týdnu">
+        <div class="c"><span class="val down">−0,04</span><span class="plot"><i class="neg" style="height:4%"></i></span><span class="name">po</span></div>
+        <div class="c"><span class="val down">−0,09</span><span class="plot"><i class="neg" style="height:8%"></i></span><span class="name">út</span></div>
+        <div class="c"><span class="val down">−0,04</span><span class="plot"><i class="neg" style="height:4%"></i></span><span class="name">st</span></div>
+        <div class="c"><span class="val down">−0,04</span><span class="plot"><i class="neg" style="height:4%"></i></span><span class="name">čt</span></div>
+        <div class="c"><span class="val down">−0,12</span><span class="plot"><i class="neg" style="height:11%"></i></span><span class="name">pá</span></div>
+        <div class="c"><span class="val down">−0,07</span><span class="plot"><i class="neg" style="height:6%"></i></span><span class="name">so</span></div>
+        <div class="c"><span class="val up">+0,45</span><span class="plot"><i class="pos" style="height:42%"></i></span><span class="name">ne</span></div>
+      </div>
+      <p class="fine">Neděle má průměr 11,96&nbsp;kWh, pondělí 11,40. Přímka dává neděli +0,72 a sobotě +0,25. Strom sobotě −0,07.</p>
+    </section>
+
+    <section class="slide" data-notes="Kvartily včerejšího podílu hodin 17 až 21. Průměrný SHAP je minus 0,32, plus 0,01, plus 0,14 a plus 0,12. Mezi třetím a čtvrtým kvartilem příspěvek neroste. Surová spotřeba v těch kvartilech je 10,35, 11,19, 12,06 a 12,44 kilowatthodiny. Většinu tohoto schodu drží úroveň, kterou průměr 28 dní už zná. Lineární koeficient 1,45 na celou jednotku podílu dává přes mezikvartilové rozpětí 0,22 až 0,35 asi 0,2 kilowatthodiny. Večerní špička z prvního úkolu je popis dne t. Sem z ní zbývá včerejší podíl.">
+      <p class="kicker">Průměrný SHAP včerejšího podílu 17–21</p>
+      <h1>Večer jsou desetiny</h1>
+      <div class="vchart q4" aria-label="SHAP podle kvartilu včerejšího večerního podílu">
+        <div class="c"><span class="val down">−0,32</span><span class="plot"><i class="neg" style="height:42%"></i></span><span class="name">do 0,22</span><span class="kwh">10,3&nbsp;kWh</span></div>
+        <div class="c"><span class="val up">+0,01</span><span class="plot"><i class="pos" style="height:1%"></i></span><span class="name">0,22–0,28</span><span class="kwh">11,2&nbsp;kWh</span></div>
+        <div class="c"><span class="val up">+0,14</span><span class="plot"><i class="pos" style="height:19%"></i></span><span class="name">0,28–0,35</span><span class="kwh">12,1&nbsp;kWh</span></div>
+        <div class="c"><span class="val up">+0,12</span><span class="plot"><i class="pos" style="height:16%"></i></span><span class="name">nad 0,35</span><span class="kwh">12,4&nbsp;kWh</span></div>
+      </div>
+      <p class="fine">Číslo nad pruhem je SHAP v kWh, pod ním průměrná spotřeba kvartilu. Schod 10,3 až 12,4&nbsp;kWh drží hlavně úroveň.</p>
+    </section>
+
+    <section class="slide tight" data-notes="Pravidlo bylo dané předem: den, jehož předpověď je nejblíž mediánu své skupiny. Remízu rozhodne identifikátor a datum. Středa 18. prosince 2013, MAC000111. Úroveň 10,39 ubere 1,38, včerejší odchylka minus 0,35 ubere 0,17, den před týdnem přidá nulu, večerní podíl 0,32 přidá 0,13, středa ubere 0,07, prosinec přidá 0,20. Předpověď 10,30, skutečnost 7,87. Den spadl o 2,4 kilowatthodiny a vstupy to nevidí. Neděle 14. července 2013, MAC000067. Úroveň 6,40 ubere 5,15. Včerejšek byl o 3,81 nad úrovní a vrátí 1,13. Den před týdnem přidá 0,21, večerní podíl 0,21 ubere 0,17, neděle přidá 0,45, červenec ubere 0,10. Předpověď 7,98, skutečnost 8,31. Oba rozklady mají stejné měřítko, plus minus 5,2 kilowatthodiny, a základ 11,62.">
+      <p class="kicker">Lokální SHAP · stejné měřítko ±5,2&nbsp;kWh</p>
       <h1>Dva dny z testu</h1>
       <div class="pair">
         <article>
           <p class="when">středa 18.&nbsp;12.&nbsp;2013 · MAC000111</p>
           <h2>Zimní pracovní den</h2>
-          <ul>
-            <li>předpověď <b>10,30</b>, skutečnost <b>7,87</b></li>
-            <li>úroveň 10,39&nbsp;kWh ubere <b>1,38</b></li>
-            <li>prosinec přidá <b>0,20</b></li>
-            <li>večerní podíl 0,32 přidá 0,13</li>
+          <ul class="waterfall">
+            <li><span class="lab">průměr 28 dní<small>10,39 kWh</small></span><span class="hbar"><i class="neg" style="width:12.4%"></i></span><b class="down">−1,38</b></li>
+            <li><span class="lab">včera − průměr<small>−0,35 kWh</small></span><span class="hbar"><i class="neg" style="width:1.5%"></i></span><b class="down">−0,17</b></li>
+            <li><span class="lab">před 7 dny<small>+0,13 kWh</small></span><span class="hbar"><i class="neg" style="width:0.2%"></i></span><b class="down">−0,02</b></li>
+            <li><span class="lab">večer včera<small>podíl 0,32</small></span><span class="hbar"><i class="pos" style="width:1.1%"></i></span><b class="up">+0,13</b></li>
+            <li><span class="lab">středa</span><span class="hbar"><i class="neg" style="width:0.7%"></i></span><b class="down">−0,07</b></li>
+            <li><span class="lab">prosinec</span><span class="hbar"><i class="pos" style="width:1.8%"></i></span><b class="up">+0,20</b></li>
           </ul>
+          <p class="outcome">11,62 → předpověď <b>10,30</b> · skutečnost <b>7,87</b></p>
         </article>
         <article>
           <p class="when">neděle 14.&nbsp;7.&nbsp;2013 · MAC000067</p>
           <h2>Letní neděle</h2>
-          <ul>
-            <li>předpověď <b>7,98</b>, skutečnost <b>8,31</b></li>
-            <li>úroveň 6,40&nbsp;kWh ubere <b>5,15</b></li>
-            <li>včera nad průměrem vrátí <b>1,13</b></li>
-            <li>neděle přidá <b>0,45</b></li>
+          <ul class="waterfall">
+            <li><span class="lab">průměr 28 dní<small>6,40 kWh</small></span><span class="hbar"><i class="neg" style="width:46%"></i></span><b class="down">−5,15</b></li>
+            <li><span class="lab">včera − průměr<small>+3,81 kWh</small></span><span class="hbar"><i class="pos" style="width:10.1%"></i></span><b class="up">+1,13</b></li>
+            <li><span class="lab">před 7 dny<small>+1,74 kWh</small></span><span class="hbar"><i class="pos" style="width:1.9%"></i></span><b class="up">+0,21</b></li>
+            <li><span class="lab">večer včera<small>podíl 0,21</small></span><span class="hbar"><i class="neg" style="width:1.5%"></i></span><b class="down">−0,17</b></li>
+            <li><span class="lab">neděle</span><span class="hbar"><i class="pos" style="width:4%"></i></span><b class="up">+0,45</b></li>
+            <li><span class="lab">červenec</span><span class="hbar"><i class="neg" style="width:0.9%"></i></span><b class="down">−0,10</b></li>
           </ul>
+          <p class="outcome">11,62 → předpověď <b>7,98</b> · skutečnost <b>8,31</b></p>
         </article>
       </div>
-      <p class="fine">Den, jehož předpověď je nejblíž mediánu své skupiny. Ne den, který se modelu povedl. Základ obou rozkladů je 11,62&nbsp;kWh.</p>
+      <p class="legend"><i class="pos"></i>zvedá <i class="neg"></i>snižuje · den nejblíž mediánu své skupiny, základ obou rozkladů je 11,62&nbsp;kWh</p>
     </section>
 
-    <section class="slide" data-notes="Na dotaz ke zobecnění: 107 domácností ze souvislých bloků, ne celý Londýn. Dny jedné domácnosti nejsou nezávislé. Teplota chybí, duben je toho stopa. Vánoce 24. až 26. prosince mají MAE 3,93 při 283 dnech, zbytek prosince 2,53. Průměrné reziduum svátků je jen minus 0,22, model tedy míjí rozptyl, ne úroveň. Nový rok se od ledna neoddělí. Nejnižší předpověď je minus 1,39, model nezápornost nevynucuje. SHAP není tvrzení, co by se stalo po zásahu do minulosti. Večerní podíl pořád souvisí s tím, jaká domácnost včera byla.">
-      <p class="kicker">Omezení</p>
-      <h1>Hranice platnosti</h1>
-      <ul class="clean">
-        <li>107 domácností na standardním tarifu. Ne všech 5&nbsp;567 a ne roky po roce 2013.</li>
-        <li>Teplota v datech není. Dubnové přestřelení o 0,8&nbsp;kWh je toho stopa.</li>
-        <li>Vánoce 24.–26.&nbsp;12. mají MAE 3,9&nbsp;kWh, zbytek prosince 2,5. Průměr model trefí.</li>
-        <li>SHAP rozkládá tuto předpověď. Není to účinek zásahu do domácnosti.</li>
-        <li>Nejnižší předpověď v testu je −1,4&nbsp;kWh. Nezápornost model nevynucuje.</li>
-      </ul>
-    </section>
-
-    <section class="slide close" data-notes="Závěr jsou dvě věty, pak otázky. Na dotaz, proč strom, když přímka stačí: protože úkol chce vysvětlení typu SHAP a strom a přímka říkají totéž pořadí. Na dotaz k večerní špičce z prvního úkolu: ta je popis dne t. Sem z ní zbývá jen včerejší podíl, a ten hýbe předpovědí o desetiny. Na dotaz k setrvačnosti prvního úkolu se vrací k té práci, tady rozhoduje MAE a R dvě.">
+    <section class="slide close" data-notes="Tři věty, pak otázky. Na dotaz, proč strom, když přímka stačí: SHAP a koeficienty říkají totéž pořadí, sobotu si dělí jinak o desetiny. Na dotaz k večerní špičce z prvního úkolu: ta je popis dne t, sem z ní zbývá včerejší podíl v desetinách. Na dotaz k teplu: duben, úroveň plus 1,34 a měsíc plus 0,10. Na dotaz ke vzorku: 107 domácností standardního tarifu, ne všech 5 567. Vánoce 24. až 26. prosince mají MAE 3,93 proti 2,53 ve zbytku prosince, průměrné reziduum minus 0,22. Nejnižší předpověď v testu je minus 1,4 kilowatthodiny.">
       <p class="kicker">Závěr</p>
-      <p class="verdict">Denní součet se předpoví z nedávné úrovně domácnosti. Kalendář a včerejší večerní tvar přidávají desetiny kilowatthodiny.</p>
+      <p class="verdict">Předpověď stojí na nedávné úrovni domácnosti. Měsíc a neděle přidávají desetiny tam, kde se okno 28 dní opožďuje. Včerejší večerní tvar zůstává v desetinách.</p>
       <h1>Děkuji za pozornost</h1>
       <p class="lead">Prostor pro otázky</p>
     </section>
